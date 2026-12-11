@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>كاشير السوبر ماركت</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap">
+<style>
+/* layout: products on the right, till receipt on the left; one column on phones */
+:root{--bg:#eef3f1;--card:#fff;--fg:#14231f;--mute:#5b6d67;--line:#d3dfda;--accent:#0b6e55;--on:#fff;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1715;--card:#18231f;--fg:#e6f0ec;--mute:#93a7a0;--line:#2b3a35;--accent:#4cc9a2;--on:#06231a;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1715;--card:#18231f;--fg:#e6f0ec;--mute:#93a7a0;--line:#2b3a35;--accent:#4cc9a2;--on:#06231a;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 Cairo,system-ui,sans-serif}
+.wrap{max-width:1040px;margin:auto;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{margin:0;font-size:24px;font-weight:800}h2{font-size:17px;margin:0 0 10px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+nav{display:flex;gap:6px}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:7px 14px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.main,nav button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:18px;align-items:start}
+@media (max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.product{display:flex;flex-direction:column;align-items:flex-start;text-align:start;padding:14px;gap:4px}
+.product b{color:var(--accent);font-size:17px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.item{border-bottom:1px dashed var(--line);padding:8px 0}
+.qty{display:flex;align-items:center;gap:6px}.qty button{padding:0 10px}
+.total{font-size:21px;font-weight:800;border-top:2px solid var(--fg);margin-top:6px;padding-top:6px}
+.mute{color:var(--mute);font-size:13px}.msg{color:var(--bad);min-height:1.6em;margin:6px 0}
+label.vip{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+input[type=number],input[type=text]{width:100%;min-width:0}
+pre{white-space:pre-wrap;font:inherit;margin:8px 0 0}
+.form{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.form input{flex:1 1 130px;width:auto}
+.edit input{max-width:110px}
+@media print{header,.noprint{display:none!important}.cols{display:block}}
+</style>
+</head>
+<body>
+<div class="wrap" dir="rtl" lang="ar">
+<header>
+  <h1>سوبر ماركت ميني</h1>
+  <nav>
+    <button data-tab="sale" aria-pressed="true">البيع</button>
+    <button data-tab="log" aria-pressed="false">الفواتير</button>
+    <button data-tab="items" aria-pressed="false">المنتجات</button>
+  </nav>
+</header>
+
+<section id="sale" class="cols">
+  <div class="noprint"><h2>المنتجات</h2><div class="grid" id="products"></div></div>
+  <div class="panel">
+    <h2>الفاتورة الحالية</h2>
+    <label class="vip noprint"><input type="checkbox" id="vip"> عميل VIP</label>
+    <div id="cart"></div>
+    <div id="totals"></div>
+    <div class="noprint">
+      <div class="form"><input type="number" id="cash" min="0" step="0.01" placeholder="المبلغ المدفوع" aria-label="المبلغ المدفوع"><button class="main" id="pay">إتمام الدفع</button></div>
+      <p class="msg" id="msg" role="status"></p>
+      <button id="clear">مسح الفاتورة</button>
+    </div>
+  </div>
+</section>
+
+<section id="log" hidden>
+  <div class="panel"><div class="row"><h2>الفواتير المحفوظة</h2><b id="sum"></b></div><div id="receipts"></div></div>
+</section>
+
+<section id="items" hidden>
+  <div class="panel"><h2>المنتجات والأسعار</h2><div id="editor"></div>
+    <form class="form" id="add"><input type="text" id="newName" placeholder="اسم المنتج" required maxlength="60"><input type="number" id="newPrice" placeholder="السعر" min="0.01" step="0.01" required><button class="main">إضافة منتج</button></form>
+    <p class="msg" id="itemMsg" role="status"></p>
+  </div>
+</section>
+</div>
+<script>
+// كل المبالغ بالقرش
+const TAX=14, DISCOUNT=10, LIMIT=50000, VIP_LIMIT=20000, MAX_QTY=1000;
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+let products=load('pos.products',[
+ {id:1,name:'لبن ١ لتر',price:3500},{id:2,name:'عيش (كيس)',price:1500},{id:3,name:'جبنة ٥٠٠ جم',price:8500},
+ {id:4,name:'أرز ١ كجم',price:3000},{id:5,name:'زيت زيتون ١ لتر',price:25000}]);
+let cart={};
+const money=p=>(p/100).toFixed(2)+' ج';
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const line=(a,b,cls='')=>el('div',{className:'row '+cls},el('span',{textContent:a}),el('span',{textContent:b}));
+const lines=()=>products.filter(p=>cart[p.id]).map(p=>({...p,qty:cart[p.id]}));
+function totals(items,vip){
+  const sub=items.reduce((s,i)=>s+i.price*i.qty,0);
+  const disc=(sub>=LIMIT||(vip&&sub>VIP_LIMIT))?Math.round(sub*DISCOUNT/100):0;
+  const tax=Math.round((sub-disc)*TAX/100);
+  return {sub,disc,tax,total:sub-disc+tax};
+}
+function change(id,d){cart[id]=Math.min(MAX_QTY,Math.max(0,(cart[id]||0)+d));if(!cart[id])delete cart[id];$('msg').textContent='';render()}
+function render(){
+  $('products').replaceChildren(...products.map(p=>el('button',{className:'product',onclick:()=>change(p.id,1)},el('span',{textContent:p.name}),el('b',{textContent:money(p.price)}))));
+  const items=lines(), vip=$('vip').checked, t=totals(items,vip);
+  $('cart').replaceChildren(...(items.length?items.map(i=>el('div',{className:'item'},line(i.name,money(i.price*i.qty)),
+    el('div',{className:'qty'},el('button',{textContent:'−',ariaLabel:'تقليل',onclick:()=>change(i.id,-1)}),el('span',{textContent:i.qty}),el('button',{textContent:'+',ariaLabel:'زيادة',onclick:()=>change(i.id,1)})))):[el('p',{className:'mute',textContent:'اضغط على منتج لإضافته للفاتورة.'})]));
+  $('totals').replaceChildren(line('الإجمالي قبل الخصم',money(t.sub)),line('الخصم',money(t.disc)),line('ضريبة القيمة المضافة ١٤٪',money(t.tax)),line('المطلوب',money(t.total),'total'));
+  if(items.length&&!t.disc)$('totals').append(el('p',{className:'mute',textContent:'فاضل '+money((vip?VIP_LIMIT+1:LIMIT)-t.sub)+' على خصم ١٠٪'}));
+  $('pay').disabled=$('clear').disabled=!items.length;
+}
+function pay(){
+  const items=lines(), vip=$('vip').checked, t=totals(items,vip), cash=Math.round(parseFloat($('cash').value)*100);
+  if(!items.length)return;
+  if(!(cash>=t.total)){$('msg').textContent='المبلغ المدفوع أقل من المطلوب ('+money(t.total)+').';return}
+  const all=load('pos.receipts',[]);
+  all.push({no:all.length+1,date:new Date().toISOString(),vip,items,...t,cash});
+  if(!save('pos.receipts',all)){$('msg').textContent='تعذر حفظ الفاتورة. المتصفح يمنع التخزين، والفاتورة لم تُسجل.';return}
+  cart={};$('cash').value='';$('vip').checked=false;render();
+  $('msg').textContent='تم الدفع. الباقي للعميل: '+money(cash-t.total);
+}
+function renderLog(){
+  const all=load('pos.receipts',[]);
+  $('sum').textContent='المبيعات: '+money(all.reduce((s,r)=>s+r.total,0));
+  $('receipts').replaceChildren(...(all.length?all.slice().reverse().map(r=>el('details',{className:'item'},
+    el('summary',{textContent:'فاتورة '+r.no+' | '+new Date(r.date).toLocaleString('ar-EG')+' | '+money(r.total)}),
+    el('pre',{textContent:r.items.map(i=>i.name+' × '+i.qty+' = '+money(i.price*i.qty)).join('\n')+'\nالخصم: '+money(r.disc)+'\nالضريبة: '+money(r.tax)+'\nالمدفوع: '+money(r.cash)+'\nالباقي: '+money(r.cash-r.total)+(r.vip?'\nعميل VIP':'')}))):[el('p',{className:'mute',textContent:'لسه مفيش فواتير. أول عملية دفع هتظهر هنا.'})]));
+}
+function saveProducts(){$('itemMsg').textContent=save('pos.products',products)?'تم الحفظ.':'تعذر الحفظ في المتصفح.';render();renderEditor()}
+function renderEditor(){
+  $('editor').replaceChildren(...products.map(p=>{
+    const input=el('input',{type:'number',min:'0.01',step:'0.01',value:(p.price/100).toFixed(2),ariaLabel:'سعر '+p.name});
+    input.onchange=()=>{const v=Math.round(parseFloat(input.value)*100);if(v>0){p.price=v;saveProducts()}else{renderEditor();$('itemMsg').textContent='السعر لازم يكون أكبر من صفر.'}};
+    const del=el('button',{textContent:'حذف'});
+    del.onclick=()=>{if(del.textContent==='حذف'){del.textContent='تأكيد الحذف';return}products=products.filter(x=>x!==p);delete cart[p.id];saveProducts()};
+    return el('div',{className:'item row edit'},el('span',{textContent:p.name}),el('div',{className:'qty'},input,del));
+  }));
+}
+$('add').onsubmit=e=>{e.preventDefault();const name=$('newName').value.trim(),price=Math.round(parseFloat($('newPrice').value)*100);
+  if(!name||!(price>0))return;products.push({id:Date.now(),name,price});e.target.reset();saveProducts()};
+$('vip').onchange=render;$('pay').onclick=pay;$('clear').onclick=()=>{cart={};$('msg').textContent='';render()};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  for(const id of ['sale','log','items'])$(id).hidden=id!==b.dataset.tab;
+  if(b.dataset.tab==='log')renderLog();
+});
+render();renderEditor();
+</script>
+</body>
+</html>
